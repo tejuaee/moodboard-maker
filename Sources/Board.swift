@@ -269,7 +269,7 @@ struct Board {
 
 func hexString(_ c: NSColor) -> String {
     let c = c.usingColorSpace(.sRGB)!
-    return String(format: "#%02X%02X%02X", Int(c.redComponent * 255), Int(c.greenComponent * 255), Int(c.blueComponent * 255))
+    return String(format: "#%02X%02X%02X", Int((c.redComponent * 255).rounded()), Int((c.greenComponent * 255).rounded()), Int((c.blueComponent * 255).rounded()))
 }
 
 // MARK: - colour palette from the photos (tiny k-means)
@@ -283,8 +283,10 @@ func extractPalette(_ ims: [CGImage], k: Int = 5) -> [NSColor] {
                           space: CGColorSpace(name: CGColorSpace.sRGB)!,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.draw(im, in: CGRect(x: 0, y: 0, width: side, height: side))
-        for i in stride(from: 0, to: buf.count, by: 4) {
-            px.append(SIMD3(Float(buf[i]), Float(buf[i + 1]), Float(buf[i + 2])) / 255)
+        // Transparent pixels come back as premultiplied black, so a cut-out PNG used to
+        // add a #000000 swatch. Skip the mostly-clear ones and un-premultiply the rest.
+        for i in stride(from: 0, to: buf.count, by: 4) where buf[i + 3] >= 128 {
+            px.append(SIMD3(Float(buf[i]), Float(buf[i + 1]), Float(buf[i + 2])) / Float(buf[i + 3]))
         }
     }
     guard px.count >= k else { return [] }
